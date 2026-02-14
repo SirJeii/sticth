@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crack the Heart: CTF</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background-color: #020617; /* slate-950 */
+            color: #ec4899; /* pink-500 */
+            overflow-x: hidden;
+        }
+        
+        /* Scanline effect */
+        .scanline {
+            width: 100%;
+            height: 100px;
+            z-index: 10;
+            background: linear-gradient(0deg, rgba(0,0,0,0) 0%, rgba(236, 72, 153, 0.03) 50%, rgba(0,0,0,0) 100%);
+            opacity: 0.1;
+            position: absolute;
+            bottom: 100%;
+            animation: scanline 10s linear infinite;
+            pointer-events: none;
+        }
+        
+        @keyframes scanline {
+            0% { bottom: 100%; }
+            100% { bottom: -100px; }
+        }
+
+        /* Glitch text effect */
+        .glitch {
+            position: relative;
+        }
+        .glitch::before, .glitch::after {
+            content: attr(data-text);
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        .glitch::before {
+            left: 2px;
+            text-shadow: -1px 0 red;
+            clip: rect(24px, 550px, 90px, 0);
+            animation: glitch-anim-2 3s infinite linear alternate-reverse;
+        }
+        .glitch::after {
+            left: -2px;
+            text-shadow: -1px 0 blue;
+            clip: rect(85px, 550px, 140px, 0);
+            animation: glitch-anim 2.5s infinite linear alternate-reverse;
+        }
+
+        @keyframes glitch-anim {
+            0% { clip: rect(11px, 9999px, 89px, 0); }
+            20% { clip: rect(58px, 9999px, 13px, 0); }
+            40% { clip: rect(96px, 9999px, 63px, 0); }
+            60% { clip: rect(2px, 9999px, 85px, 0); }
+            80% { clip: rect(35px, 9999px, 4px, 0); }
+            100% { clip: rect(67px, 9999px, 29px, 0); }
+        }
+        @keyframes glitch-anim-2 {
+            0% { clip: rect(65px, 9999px, 100px, 0); }
+            20% { clip: rect(24px, 9999px, 42px, 0); }
+            40% { clip: rect(9px, 9999px, 86px, 0); }
+            60% { clip: rect(54px, 9999px, 15px, 0); }
+            80% { clip: rect(78px, 9999px, 2px, 0); }
+            100% { clip: rect(3px, 9999px, 55px, 0); }
+        }
+
+        /* Animations */
+        .shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        .fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .heart-beat { animation: heartBeat 1.5s infinite; }
+        @keyframes heartBeat {
+            0% { transform: scale(1); }
+            14% { transform: scale(1.3); }
+            28% { transform: scale(1); }
+            42% { transform: scale(1.3); }
+            70% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4">
+
+    <!-- Ambient Background -->
+    <div class="fixed inset-0 pointer-events-none bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-pink-900/20 via-slate-950 to-slate-950 z-0"></div>
+    <div class="scanline"></div>
+
+    <!-- Game Container -->
+    <div id="game-container" class="relative z-10 w-full max-w-lg bg-slate-900/80 border-2 border-pink-500/50 rounded-lg shadow-[0_0_30px_rgba(236,72,153,0.2)] overflow-hidden backdrop-blur-sm transition-transform duration-300">
+        
+        <!-- Header -->
+        <div class="bg-slate-950 p-4 border-b border-pink-500/30 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-heart text-pink-500 heart-beat"></i>
+                <span class="font-bold tracking-wider text-sm">CRACK_THE_HEART.EXE</span>
+            </div>
+            <div class="flex items-center gap-4 text-xs font-bold">
+                <div class="flex items-center gap-1 text-pink-400">
+                    <i class="fa-solid fa-layer-group"></i>
+                    <span id="level-indicator">LEVEL 1/100</span>
+                </div>
+                <div class="flex items-center gap-1 text-red-500 animate-pulse bg-red-900/20 px-2 py-1 rounded border border-red-500/30">
+                    <i class="fa-solid fa-heart-pulse"></i>
+                    <span id="health-indicator">100%</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="w-full h-1 bg-slate-800">
+            <div id="progress-bar" class="h-full bg-gradient-to-r from-pink-600 to-purple-500 w-[2%] transition-all duration-500"></div>
+        </div>
+
+        <!-- Content Area -->
+        <div id="content-area" class="p-6 min-h-[420px] flex flex-col relative">
+            
+            <!-- Success Overlay -->
+            <div id="success-overlay" class="absolute inset-0 bg-pink-600/95 z-50 hidden flex-col items-center justify-center text-white">
+                <i class="fa-solid fa-unlock fa-3x mb-4 animate-bounce"></i>
+                <h2 class="text-3xl font-bold tracking-widest">BYPASSED</h2>
+                <p class="font-mono text-sm mt-2 opacity-80">Injecting payload...</p>
+            </div>
+
+            <!-- Game Over Screen -->
+            <div id="game-over-screen" class="absolute inset-0 bg-slate-950 z-50 hidden flex-col items-center justify-center text-red-500 text-center p-6">
+                <i class="fa-solid fa-skull fa-4x mb-4 animate-pulse"></i>
+                <h1 class="text-4xl font-bold mb-2 glitch" data-text="SYSTEM FAILURE">SYSTEM FAILURE</h1>
+                <p class="text-gray-400 mb-6">Your heart rate dropped to zero. The connection was lost.</p>
+                <button onclick="retryLevel()" class="bg-pink-600 hover:bg-pink-500 text-white font-bold py-3 px-6 rounded transition-colors flex items-center gap-2">
+                    <i class="fa-solid fa-rotate-right"></i> RETRY LEVEL
+                </button>
+            </div>
+
+            <!-- Victory Screen -->
+            <div id="victory-screen" class="absolute inset-0 bg-slate-950 z-50 hidden flex-col items-center justify-center text-center p-6 animate-in zoom-in duration-700">
+                <div class="relative mb-6">
+                    <div class="absolute inset-0 bg-pink-500 blur-2xl opacity-40 animate-pulse"></div>
+                    <i class="fa-solid fa-heart fa-5x text-pink-500 relative z-10 animate-bounce"></i>
+                </div>
+                <h1 class="text-3xl font-bold text-white mb-2">ROOT ACCESS GRANTED</h1>
+                <p class="text-pink-300 font-mono text-xs mb-6">ALL 100 FIREWALL LAYERS DESTROYED</p>
+                <div class="bg-slate-900 p-4 rounded border border-pink-500/50 shadow-inner w-full text-sm text-gray-300 italic">
+                    "It took 100 layers of security to keep you out, but you never gave up. That persistence is why you're the one. <br><br>
+                    <span class="text-pink-500 not-italic font-bold block text-right">- Your Secret Admirer</span>"
+                </div>
+                <button onclick="resetGame()" class="mt-8 text-xs text-gray-500 hover:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-power-off"></i> REBOOT SYSTEM (CLEAR DATA)
+                </button>
+            </div>
+
+            <!-- Level Content -->
+            <div id="level-content" class="fade-in w-full flex-grow flex flex-col">
+                <!-- Dynamic Content injected by JS -->
+            </div>
+
+            <!-- Feedback Toast -->
+            <div id="feedback-toast" class="absolute bottom-4 left-1/2 -translate-x-1/2 bg-red-600 text-white px-4 py-2 rounded shadow-lg text-xs font-bold hidden items-center gap-2 whitespace-nowrap">
+                <i class="fa-solid fa-triangle-exclamation"></i> <span id="feedback-text">Error</span>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Game Logic -->
+    <script>
+        // --- Game State ---
+        let currentLevel = 1;
+        const TOTAL_LEVELS = 100;
+        let hearts = 100;
+        let isProcessing = false;
+        
+        // --- Utilities ---
+        const toBinary = (num) => num.toString(2).padStart(8, '0');
+        const toHex = (num) => num.toString(16).toUpperCase();
+        
+        // --- Database ---
+        const EASY_TRIVIA = [
+            { q: "What key combination copies text? (Format: CTRL+C)", a: "CTRL+C", h: "Control + C" },
+            { q: "What key combination pastes text? (Format: CTRL+V)", a: "CTRL+V", h: "Control + V" },
+            { q: "What does 'PC' stand for?", a: "PERSONAL COMPUTER", h: "Personal ..." },
+            { q: "What device do you use to click on things?", a: "MOUSE", h: "It squeaks." },
+            { q: "What is the brain of the computer? (Acronym)", a: "CPU", h: "Central Processing Unit" },
+            { q: "What key escapes full screen mode?", a: "ESC", h: "Escape key." },
+            { q: "What does 'RAM' stand for?", a: "RANDOM ACCESS MEMORY", h: "Random Access ..." },
+            { q: "Type the word: 'PASSWORD'", a: "PASSWORD", h: "Just type it." },
+            { q: "What do you use to type?", a: "KEYBOARD", h: "It has keys." },
+            { q: "What represents a folder on your screen?", a: "ICON", h: "Starts with I." },
+            { q: "What is the most popular search engine?", a: "GOOGLE", h: "Starts with G." },
+            { q: "What key deletes text to the left?", a: "BACKSPACE", h: "Back..." },
+            { q: "What does 'WWW' stand for?", a: "WORLD WIDE WEB", h: "World Wide ..." },
+            { q: "Is a mouse hardware or software?", a: "HARDWARE", h: "You can touch it." },
+            { q: "Type the word: 'LOVE'", a: "LOVE", h: "L-O-V-E" },
+            { q: "What keys undo an action?", a: "CTRL+Z", h: "Control + Z" },
+            { q: "What is the main circuit board called?", a: "MOTHERBOARD", h: "Mom board." },
+            { q: "What acts as a firewall for your house internet?", a: "ROUTER", h: "Route-r" },
+            { q: "Type the year we are in.", a: new Date().getFullYear().toString(), h: "Check your calendar." },
+            { q: "Does a laptop have a battery? (YES/NO)", a: "YES", h: "It's portable." },
+            { q: "What key saves your work? (Format: CTRL+S)", a: "CTRL+S", h: "Control + Save" },
+            { q: "What does 'OS' stand for?", a: "OPERATING SYSTEM", h: "Windows is an..." },
+            { q: "What company makes the iPhone?", a: "APPLE", h: "Fruit." },
+            { q: "What do you call a computer error?", a: "BUG", h: "Insect." },
+            { q: "Opposite of Download?", a: "UPLOAD", h: "Up..." },
+            { q: "Where do deleted files go on Windows?", a: "RECYCLE BIN", h: "Trash can." },
+            { q: "What is the file extension for an image? (e.g., .jpg)", a: ".JPG", h: "Joint Photographic..." },
+            { q: "Key to refresh a webpage?", a: "F5", h: "Function 5." },
+            { q: "Device used to hear audio privately?", a: "HEADPHONES", h: "On your head." },
+            { q: "What does 'USB' stand for? (First word)", a: "UNIVERSAL", h: "Universal Serial Bus" },
+            { q: "Type the word: 'SECURITY'", a: "SECURITY", h: "S-E-C..." },
+            { q: "What is 1024 Gigabytes called?", a: "1 TERABYTE", h: "Tera..." },
+            { q: "Platform for watching videos?", a: "YOUTUBE", h: "You..." },
+            { q: "What key capitalizes letters?", a: "SHIFT", h: "Not Caps Lock, the other one." },
+            { q: "What allows you to connect to the internet without wires?", a: "WIFI", h: "Wi-..." },
+            { q: "What is the blue screen of death acronym?", a: "BSOD", h: "Blue Screen..." },
+            { q: "Type the word: 'ENCRYPTION'", a: "ENCRYPTION", h: "Secret code." },
+            { q: "What does 'PDF' stand for? (First word)", a: "PORTABLE", h: "Portable Document Format" }
+        ];
+
+        // --- Security Protocols (Prevent Cheating) ---
+        // Block Inspect/Right Click on all levels for "Hacker" feel
+        document.addEventListener('contextmenu', event => {
+            event.preventDefault();
+            showToast("SYSTEM LOCK: CONTEXT MENU DISABLED");
+        });
+
+        document.addEventListener('keydown', event => {
+            // Prevent F12, Ctrl+Shift+I, Ctrl+Shift+J, Ctrl+U
+            if (
+                event.key === 'F12' || 
+                (event.ctrlKey && event.shiftKey && (event.key === 'I' || event.key === 'J' || event.key === 'C')) || 
+                (event.ctrlKey && event.key === 'u')
+            ) {
+                event.preventDefault();
+                showToast("SYSTEM LOCK: DEVTOOLS DISABLED");
+            }
+        });
+
+        // --- Core Functions ---
+
+        function initGame() {
+            // Cheat codes
+            window.skip_level = () => { console.log("Skipping..."); advanceLevel(); };
+
+            // --- LOAD PROGRESS FROM LOCALSTORAGE ---
+            try {
+                const savedLevel = localStorage.getItem('ctf_level');
+                const savedHearts = localStorage.getItem('ctf_hearts');
+
+                if (savedLevel) {
+                    currentLevel = parseInt(savedLevel);
+                    hearts = savedHearts ? parseInt(savedHearts) : 100;
+                    
+                    // If saved state was dead or invalid, reset hearts but keep level
+                    // This handles the "Refresh after Game Over" case
+                    if (isNaN(hearts) || hearts <= 0) {
+                        hearts = 100;
+                    }
+                    if (isNaN(currentLevel) || currentLevel < 1) currentLevel = 1;
+                } else {
+                    currentLevel = 1;
+                    hearts = 100;
+                }
+            } catch (e) {
+                console.warn("Local Storage not available:", e);
+                currentLevel = 1;
+                hearts = 100;
+            }
+
+            updateHeartsUI();
+            renderLevel();
+        }
+
+        function saveProgress() {
+            try {
+                localStorage.setItem('ctf_level', currentLevel);
+                localStorage.setItem('ctf_hearts', hearts);
+            } catch (e) {
+                console.warn("Could not save progress:", e);
+            }
+        }
+
+        function clearProgress() {
+            try {
+                localStorage.removeItem('ctf_level');
+                localStorage.removeItem('ctf_hearts');
+                localStorage.removeItem('ctf_retry_status'); // Clear retry status
+            } catch (e) {
+                console.warn("Could not clear progress:", e);
+            }
+        }
+
+        function updateHearts(amount) {
+            hearts += amount;
+            if (hearts > 100) hearts = 100;
+            
+            saveProgress(); // Auto-save on health change
+
+            // Visual feedback
+            const indicator = document.getElementById('health-indicator');
+            indicator.parentElement.classList.add('scale-125', 'text-white');
+            setTimeout(() => indicator.parentElement.classList.remove('scale-125', 'text-white'), 200);
+
+            if (amount < 0) {
+                // Shake screen on damage
+                document.getElementById('game-container').classList.add('shake');
+                setTimeout(() => document.getElementById('game-container').classList.remove('shake'), 500);
+            }
+
+            if (hearts <= 0) {
+                hearts = 0;
+                updateHeartsUI();
+                triggerGameOver();
+            } else {
+                updateHeartsUI();
+            }
+        }
+
+        function updateHeartsUI() {
+            const el = document.getElementById('health-indicator');
+            el.innerText = `${hearts}%`;
+            // Change color based on health
+            const parent = el.parentElement;
+            if (hearts < 30) {
+                parent.className = "flex items-center gap-1 text-red-500 animate-pulse bg-red-900/40 px-2 py-1 rounded border border-red-500";
+            } else if (hearts < 60) {
+                parent.className = "flex items-center gap-1 text-yellow-500 bg-yellow-900/20 px-2 py-1 rounded border border-yellow-500/30";
+            } else {
+                parent.className = "flex items-center gap-1 text-green-500 bg-green-900/20 px-2 py-1 rounded border border-green-500/30";
+            }
+        }
+
+        function triggerGameOver() {
+            // REMOVED: clearProgress(); 
+            // We now keep persistence so refreshing doesn't lose the level
+            saveProgress(); // Ensure 0 hearts is saved (will be reset to 100 on load)
+            
+            // Set Retry Status to disable hints
+            localStorage.setItem('ctf_retry_status', 'true');
+
+            document.getElementById('game-over-screen').classList.remove('hidden');
+            document.getElementById('game-over-screen').classList.add('flex');
+        }
+
+        function retryLevel() {
+            // Restore health, keep current level
+            hearts = 100;
+            saveProgress(); // Save the new health state
+            
+            // Ensure retry status is set (in case they clicked this instead of refreshing)
+            localStorage.setItem('ctf_retry_status', 'true');
+
+            document.getElementById('game-over-screen').classList.add('hidden');
+            document.getElementById('game-over-screen').classList.remove('flex');
+            
+            updateHeartsUI();
+            renderLevel(); // Re-render to update UI (hide buttons)
+        }
+
+        function resetGame() {
+            clearProgress(); // Explicit full wipe (including retry flag)
+            document.getElementById('game-over-screen').classList.add('hidden');
+            document.getElementById('game-over-screen').classList.remove('flex');
+            document.getElementById('victory-screen').classList.add('hidden');
+            document.getElementById('victory-screen').classList.remove('flex');
+            
+            // Explicitly reset variables to defaults
+            currentLevel = 1;
+            hearts = 100;
+            updateHeartsUI();
+            renderLevel();
+        }
+
+        function generateLevelData(lvl) {
+            // Level 1: System Init (Very Easy)
+            if (lvl === 1) {
+                return {
+                    title: "SYSTEM INIT",
+                    desc: "To begin the infiltration, type the command: <span class='text-pink-400 font-bold'>START</span>",
+                    hintDesc: "Just type the word S-T-A-R-T.",
+                    type: "text",
+                    validate: (val) => val.trim().toUpperCase() === "START",
+                    icon: "fa-power-off"
+                };
+            }
+            // Level 2: Hardware Check (Simple Choice)
+            if (lvl === 2) {
+                return {
+                    title: "HARDWARE CHECK",
+                    desc: "Identify the input device used for typing.",
+                    hintDesc: "It has keys and a spacebar.",
+                    type: "choice",
+                    options: ['Mouse', 'Keyboard', 'Monitor', 'Speaker'],
+                    validate: (val) => val === "Keyboard",
+                    icon: "fa-keyboard"
+                };
+            }
+            // Level 3: Simple Decrypt (Unscramble)
+            if (lvl === 3) {
+                return {
+                    title: "DECRYPT",
+                    desc: "Unscramble the secret code: <span class='text-pink-400 font-bold tracking-widest'>L - O - V - E</span>",
+                    hintDesc: "It's what makes the world go round.",
+                    type: "text",
+                    validate: (val) => val.trim().toUpperCase() === "LOVE",
+                    icon: "fa-key"
+                };
+            }
+
+            // Procedural Levels (4-100)
+            const typeIndex = lvl % 3; // Cycle through 3 simple types
+
+            // Type A: Very Simple Math
+            if (typeIndex === 0) { 
+                const n1 = (lvl * 2) % 10 + 1; // Number between 1-10
+                const n2 = 5;
+                return {
+                    title: "BASIC MATH",
+                    desc: `Solve: ${n1} + ${n2}`,
+                    hintDesc: `Count on your fingers: ${n1} plus ${n2}.`,
+                    type: "text",
+                    validate: (val) => parseInt(val) === (n1 + n2),
+                    icon: "fa-calculator"
+                };
+            }
+
+            // Type B: Typing / Echo
+            if (typeIndex === 1) {
+                const words = ['HEART', 'CUPID', 'ACCESS', 'ADMIN', 'SECURE', 'VALENTINE', 'SWEET', 'HACKER'];
+                const word = words[lvl % words.length];
+                return {
+                    title: "TYPING CHECK",
+                    desc: `Type the word: "${word}"`,
+                    hintDesc: `Just type exactly: ${word}`,
+                    type: "text",
+                    validate: (val) => val.trim().toUpperCase() === word,
+                    icon: "fa-keyboard"
+                };
+            }
+
+            // Type C: General IT Trivia
+            if (typeIndex === 2) {
+                // Pick a question based on level so it stays consistent
+                const qIndex = lvl % EASY_TRIVIA.length;
+                const trivia = EASY_TRIVIA[qIndex];
+                return {
+                    title: "IT KNOWLEDGE",
+                    desc: trivia.q,
+                    hintDesc: trivia.h,
+                    type: "text",
+                    validate: (val) => val.trim().toUpperCase() === trivia.a,
+                    icon: "fa-question-circle"
+                };
+            }
+        }
+
+        function renderLevel() {
+            if (currentLevel > TOTAL_LEVELS) {
+                document.getElementById('victory-screen').classList.remove('hidden');
+                document.getElementById('victory-screen').classList.add('flex');
+                return;
+            }
+
+            const data = generateLevelData(currentLevel);
+            const container = document.getElementById('level-content');
+            
+            // Check Retry Status
+            const isRetry = localStorage.getItem('ctf_retry_status') === 'true';
+
+            // Update UI headers
+            document.getElementById('level-indicator').innerText = `LEVEL ${currentLevel}/${TOTAL_LEVELS}`;
+            document.getElementById('progress-bar').style.width = `${(currentLevel / TOTAL_LEVELS) * 100}%`;
+
+            // Build HTML
+            let html = `
+                <div class="flex items-center gap-3 text-xl font-bold text-white border-b border-pink-500/30 pb-3 mb-4">
+                    <i class="fa-solid ${data.icon}"></i>
+                    <h2>${data.title}</h2>
+                </div>
+
+                <div class="bg-slate-950 p-5 rounded border border-pink-500/20 text-sm space-y-3 relative mb-6">
+                    <p class="text-pink-300 font-bold text-xs tracking-widest">:: SECURE_TRANSMISSION ::</p>
+                    <p class="text-lg text-white font-medium">${data.desc}</p>
+                    <div id="hint-box" class="hidden mt-2 p-2 bg-pink-900/20 border-l-2 border-pink-500 text-pink-200 text-xs italic">
+                        SYSTEM HINT: ${data.hintDesc}
+                    </div>
+                </div>
+            `;
+
+            if (data.type === 'choice') {
+                html += `<div class="grid gap-3">`;
+                data.options.forEach(opt => {
+                    html += `
+                        <button onclick="handleChoice('${opt}')" class="w-full bg-slate-800 hover:bg-pink-900/60 border border-slate-700 hover:border-pink-500 text-left p-4 rounded transition-all font-mono text-gray-300 hover:text-white font-bold flex justify-between items-center group">
+                            ${opt}
+                            <i class="fa-solid fa-chevron-right opacity-0 group-hover:opacity-100 text-pink-400"></i>
+                        </button>
+                    `;
+                });
+                html += `</div>`;
+            } else {
+                html += `
+                    <div class="relative mb-4">
+                        <span class="absolute left-4 top-1/2 -translate-y-1/2 text-pink-500 font-bold">></span>
+                        <input id="user-input" type="text" placeholder="ENTER_KEY..." autocomplete="off" 
+                            class="w-full bg-slate-800 border border-pink-500/30 rounded p-4 pl-10 text-xl font-mono text-white focus:outline-none focus:border-pink-500 focus:shadow-[0_0_15px_rgba(236,72,153,0.3)] transition-all placeholder:text-gray-600">
+                    </div>
+                    <button onclick="handleTextSubmit()" class="w-full bg-gradient-to-r from-pink-700 to-pink-600 hover:from-pink-600 hover:to-pink-500 text-white font-bold py-4 px-4 rounded shadow-lg shadow-pink-900/20 transition-all flex items-center justify-center gap-2 active:scale-95">
+                        <i class="fa-solid fa-terminal"></i> EXECUTE
+                    </button>
+                `;
+            }
+
+            // Hint Button - DISABLED IN RETRY MODE
+            if (!isRetry) {
+                html += `
+                    <div class="mt-auto pt-6 flex justify-center gap-4">
+                        <button onclick="buyHint()" id="btn-hint" class="text-xs text-pink-500/70 hover:text-pink-400 flex items-center gap-2 transition-colors">
+                            <i class="fa-regular fa-lightbulb"></i> HINT (-5 <i class="fa-solid fa-heart text-[10px]"></i>)
+                        </button>
+                        <button onclick="buyAnswer()" id="btn-solve" class="text-xs text-pink-500/70 hover:text-pink-400 flex items-center gap-2 transition-colors">
+                            <i class="fa-solid fa-key"></i> SOLVE (-10 <i class="fa-solid fa-heart text-[10px]"></i>)
+                        </button>
+                    </div>
+                `;
+            } else {
+                html += `
+                    <div class="mt-auto pt-6 flex justify-center gap-4">
+                        <span class="text-xs text-red-500/70 font-mono animate-pulse flex items-center gap-2">
+                            <i class="fa-solid fa-lock"></i> ASSISTANCE DISABLED (RETRY MODE)
+                        </span>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+
+            // Re-focus input if exists
+            const input = document.getElementById('user-input');
+            if (input) {
+                input.focus();
+                input.addEventListener("keypress", function(event) {
+                    if (event.key === "Enter") handleTextSubmit();
+                });
+            }
+        }
+
+        // --- Interaction Handlers ---
+
+        function showToast(msg) {
+            const toast = document.getElementById('feedback-toast');
+            document.getElementById('feedback-text').innerText = msg;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex', 'animate-bounce');
+            setTimeout(() => {
+                toast.classList.remove('flex', 'animate-bounce');
+                toast.classList.add('hidden');
+            }, 2000);
+        }
+
+        function buyHint() {
+            if (hearts <= 5) {
+                showToast("CRITICAL HEALTH: CANNOT AFFORD HINT");
+                updateHearts(0); // Trigger shake
+                return;
+            }
+            updateHearts(-5);
+            document.getElementById('hint-box').classList.remove('hidden');
+            document.getElementById('btn-hint').classList.add('hidden'); // Hide button after use
+        }
+
+        function buyAnswer() {
+            if (isProcessing) return;
+            if (hearts <= 10) {
+                showToast("CRITICAL HEALTH: CANNOT AFFORD SOLVE");
+                updateHearts(0); // Trigger shake
+                return;
+            }
+            updateHearts(-10);
+            successSequence();
+        }
+
+        function handleChoice(val) {
+            if (isProcessing) return;
+            const data = generateLevelData(currentLevel);
+            if (data.validate(val)) {
+                successSequence();
+            } else {
+                failSequence();
+            }
+        }
+
+        function handleTextSubmit() {
+            if (isProcessing) return;
+            const input = document.getElementById('user-input');
+            const data = generateLevelData(currentLevel);
+            if (data.validate(input.value)) {
+                successSequence();
+            } else {
+                failSequence();
+            }
+        }
+
+        function failSequence() {
+            showToast("ACCESS DENIED: TRY AGAIN");
+            // Trigger shake manually for feedback without damage
+            document.getElementById('game-container').classList.add('shake');
+            setTimeout(() => document.getElementById('game-container').classList.remove('shake'), 500);
+
+            const input = document.getElementById('user-input');
+            if (input) {
+                input.value = '';
+                input.classList.add('border-red-500');
+                setTimeout(() => input.classList.remove('border-red-500'), 500);
+            }
+        }
+
+        function successSequence() {
+            isProcessing = true;
+            const overlay = document.getElementById('success-overlay');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                overlay.classList.remove('flex');
+                advanceLevel();
+                isProcessing = false;
+            }, 1000);
+        }
+
+        function advanceLevel() {
+            currentLevel++;
+            localStorage.removeItem('ctf_retry_status'); // Clear penalty on success
+            saveProgress(); // Auto-save on level up
+            renderLevel();
+        }
+
+        // Start
+        window.onload = initGame;
+
+    </script>
+</body>
+</html>
